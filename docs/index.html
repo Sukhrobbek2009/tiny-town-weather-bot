@@ -54,7 +54,17 @@
       color: #553600;
     }
     #sample button { margin-top: 10px; padding: 8px 20px; }
-    #temperature { font-size: 72px; font-weight: 700; line-height: 1.1; }
+    #town {
+      position: relative;
+      height: 320px;
+      overflow: hidden;
+      border-radius: 16px;
+      background: #9fd6f5;
+    }
+    #town canvas { display: block; touch-action: pan-y; cursor: grab; }
+    #town p { padding: 130px 24px 0; }
+    #clothes { margin-top: 12px; font-size: 18px; font-weight: 600; }
+    #temperature { font-size: 56px; font-weight: 700; line-height: 1.1; }
     #words { font-size: 22px; }
     #wind { margin-top: 4px; }
     #time { display: block; margin-bottom: 8px; font-weight: 600; }
@@ -74,12 +84,10 @@
     <button id="retry" type="button">Try again</button>
   </div>
 
-  <main>
-    <p id="place">Loading the weather…</p>
-    <p id="temperature">–</p>
-    <p id="words">&nbsp;</p>
-    <p id="wind">&nbsp;</p>
-  </main>
+  <div>
+    <div id="town" role="img" aria-label="3D town"><p id="townText">Building the town…</p></div>
+    <p id="clothes">&nbsp;</p>
+  </div>
 
   <div>
     <label id="time" for="hour">Hour</label>
@@ -90,6 +98,13 @@
     <button type="button" data-day="0" disabled>Today</button>
     <button type="button" data-day="1" disabled>Tomorrow</button>
   </div>
+
+  <main>
+    <p id="place">Loading the weather…</p>
+    <p id="temperature">–</p>
+    <p id="words">&nbsp;</p>
+    <p id="wind">&nbsp;</p>
+  </main>
 
   <button id="send" type="button">Say hello</button>
 
@@ -118,6 +133,42 @@
       if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
       if (code >= 95 && code <= 99) return "storm";
       return "weather unknown";
+    }
+
+    // How cold it feels, in °C. This is the official wind chill formula.
+    // Strong wind feels colder; in warm weather the wind changes nothing.
+    function feelsLike(temperature, wind) {
+      if (!(wind >= 5)) return temperature;
+      const w = Math.pow(wind, 0.16);
+      return Math.min(temperature, 13.12 + 0.6215 * temperature - 11.37 * w + 0.3965 * temperature * w);
+    }
+
+    // Decides the clothes. weather has: temperature (°C), wind (km/h), words, isDay.
+    function dress(weather) {
+      const clothes = [];
+      if (!Number.isFinite(weather.temperature)) return clothes;
+      const feels = feelsLike(weather.temperature, weather.wind);
+      const wet = weather.words === "rain" || weather.words === "storm";
+      const snowy = weather.words === "snow";
+      const sunny = weather.isDay && (weather.words === "clear" || weather.words === "some clouds");
+
+      if (feels < 10) clothes.push("coat");
+      else if (feels < 18) clothes.push("jacket");
+      if (feels < 10) clothes.push("scarf");
+      if (feels < 3 || snowy) clothes.push("warm hat");
+      else if (feels >= 20 && sunny) clothes.push("cap");
+      if (feels < 0 || wet || snowy) clothes.push("boots");
+      // From 45 km/h the wind would break an umbrella.
+      if (wet && !(weather.wind >= 45)) clothes.push("umbrella");
+      return clothes;
+    }
+
+    // The sentence under the 3D town.
+    function clothesText(weather, clothes) {
+      if (!Number.isFinite(weather.temperature)) return "No clothes advice: the temperature is missing.";
+      const wet = weather.words === "rain" || weather.words === "storm";
+      const text = clothes.length ? "Wear: " + clothes.join(", ") + "." : "Wear: just a T-shirt and trousers.";
+      return text + (wet && weather.wind >= 45 ? " Too windy for an umbrella!" : "");
     }
 
     // The date and hour it is now in a time zone, such as "2026-12-27T14:00".
@@ -190,6 +241,7 @@
     let cityNumber = 0;
     let day = 0;            // 0 = today, 1 = tomorrow
     let hour = 12;
+    let town = null;        // the 3D town, when it is ready
 
     const cityButtons = CITIES.map((city, number) => {
       const button = document.createElement("button");
@@ -221,13 +273,27 @@
       const index = day * 24 + hour;
       const temperature = hourly.temperature_2m[index];
       const wind = hourly.wind_speed_10m[index];
+      const isDay = hourly.is_day[index];
+      const weather = {
+        temperature,
+        wind: Number.isFinite(wind) ? Math.round(wind) : 0,
+        words: weatherWords(hourly.weather_code[index]),
+        precipitation: hourly.precipitation[index],
+        isDay: Number.isFinite(isDay) ? isDay === 1 : hour >= 7 && hour < 19,
+      };
+      const clothes = dress(weather);
       // "|| 0" turns a rounded -0 into a plain 0.
       const rounded = (value) => Number.isFinite(value) ? String(Math.round(value) || 0) : "–";
 
       $("place").textContent = city.name + (isSample ? " (sample weather)" : "");
       $("temperature").textContent = rounded(temperature) + "°C";
-      $("words").textContent = weatherWords(hourly.weather_code[index]);
-      $("wind").textContent = "Wind " + rounded(wind) + " km/h";
+      $("words").textContent = weather.words;
+      $("wind").textContent = `Wind ${rounded(wind)} km/h, feels like ${rounded(feelsLike(temperature, weather.wind))}°C`;
+      $("clothes").textContent = clothesText(weather, clothes);
+      if (town) {
+        town.update(weather, clothes);
+        $("town").setAttribute("aria-label", `3D town in ${city.name}, ${weather.isDay ? "day" : "night"}, ${weather.words}`);
+      }
 
       const clock = String(hour).padStart(2, "0") + ":00";
       const isNow = hourly.time[index] === nowIn(city.zone);
@@ -282,8 +348,24 @@
       app.sendData("Hello from Tiny Town!");
     });
 
+    // ---------- 3D town ----------
+    async function openTown() {
+      try {
+        const { createTown } = await import("./town.js");
+        town = createTown($("town"));
+        $("townText").hidden = true;
+        show();
+      } catch (error) {
+        console.warn("3D town not opened:", error);
+        town = null;
+        $("townText").hidden = false;
+        $("townText").textContent = "The 3D town can't open on this device. The weather and clothes still work.";
+      }
+    }
+
     show();
     load();
+    openTown();
   </script>
 </body>
 </html>

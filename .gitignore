@@ -1,4 +1,15 @@
+# Secrets: never upload these
 .env
+.env.*
+!.env.example
+
+# Saved choices of real people
+bot.db*
+
+# Python
 .venv/
 __pycache__/
+.pytest_cache/
+
+# macOS
 .DS_Store

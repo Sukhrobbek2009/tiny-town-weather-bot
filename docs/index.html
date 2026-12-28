@@ -45,6 +45,7 @@
       outline-offset: 2px;
     }
     #cities { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    #times { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
     #days { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     #sample {
       padding: 12px;
@@ -106,6 +107,16 @@
     <p id="wind">&nbsp;</p>
   </main>
 
+  <div>
+    <p id="timesTitle">When should I write to you?</p>
+    <div id="times" role="group" aria-labelledby="timesTitle">
+      <button type="button" data-time="06:30">06:30</button>
+      <button type="button" data-time="07:00">07:00</button>
+      <button type="button" data-time="07:30">07:30</button>
+      <button type="button" data-time="08:00">08:00</button>
+    </div>
+  </div>
+
   <button id="send" type="button">Say hello</button>
 
   <footer>Thank you, <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, for the free weather data!</footer>
@@ -123,7 +134,10 @@
     ];
     const HOURLY = ["temperature_2m", "precipitation", "weather_code", "wind_speed_10m", "cloud_cover", "is_day"];
 
+    const CHOICE_NUMBER = 1;  // bot.py checks this number to spot an old page
+
     // ---------- Weather rules ----------
+    // The bot has the same rules in rules.py. If you change one, change both.
     function weatherWords(code) {
       if (code === 0) return "clear";
       if (code === 1 || code === 2) return "some clouds";
@@ -235,9 +249,13 @@
     // ---------- Page ----------
     const $ = (id) => document.getElementById(id);
     const dayButtons = [...document.querySelectorAll("[data-day]")];
+    const timeButtons = [...document.querySelectorAll("[data-time]")];
+    const app = window.Telegram?.WebApp;  // missing if Telegram's script could not load
+    let messageTime = "07:00";
     let forecasts = null;   // one forecast for each city
     let isSample = false;
     let loading = false;
+    let loadedAt = 0;       // when we last tried to load the weather
     let cityNumber = 0;
     let day = 0;            // 0 = today, 1 = tomorrow
     let hour = 12;
@@ -251,6 +269,7 @@
         cityNumber = number;
         goToNow();
         show();
+        refreshIfOld();
       });
       $("cities").append(button);
       return button;
@@ -267,6 +286,8 @@
       const city = CITIES[cityNumber];
       cityButtons.forEach((button, number) => button.setAttribute("aria-pressed", number === cityNumber));
       dayButtons.forEach((button) => button.setAttribute("aria-pressed", Number(button.dataset.day) === day));
+      timeButtons.forEach((button) => button.setAttribute("aria-pressed", button.dataset.time === messageTime));
+      app?.MainButton?.setText(`Write to me at ${messageTime} about ${city.name}`);
       if (!forecasts) return;
 
       const hourly = forecasts[cityNumber];
@@ -309,23 +330,36 @@
       loading = true;
       $("retry").disabled = true;
       $("retry").textContent = "Loading…";
-      const firstTime = !forecasts;
+      loadedAt = Date.now();
+      const oldStart = forecasts?.[cityNumber].time[0];
       try {
         forecasts = await loadRealWeather();
         isSample = false;
       } catch (error) {
         console.warn("Real weather not loaded:", error);
-        forecasts = CITIES.map(sampleWeather);
-        isSample = true;
+        // Keep real weather if it is still about today. If not, show the sample.
+        const stillGood = forecasts && !isSample && CITIES.every((city, number) =>
+          forecasts[number].time[0].slice(0, 10) === nowIn(city.zone).slice(0, 10));
+        if (!stillGood) {
+          forecasts = CITIES.map(sampleWeather);
+          isSample = true;
+        }
       }
       loading = false;
       $("retry").disabled = false;
       $("retry").textContent = "Try again";
       $("hour").disabled = false;
       dayButtons.forEach((button) => { button.disabled = false; });
-      if (firstTime) goToNow();
+      if (forecasts[cityNumber].time[0] !== oldStart) goToNow();  // first time, or a new day
       show();
     }
+
+    // The page can stay open for hours, even past midnight.
+    function refreshIfOld() {
+      if (!document.hidden && Date.now() - loadedAt > 30 * 60 * 1000) load();
+    }
+    document.addEventListener("visibilitychange", refreshIfOld);
+    setInterval(refreshIfOld, 60 * 1000);
 
     $("hour").addEventListener("input", () => { hour = Number($("hour").value); show(); });
     dayButtons.forEach((button) => button.addEventListener("click", () => {
@@ -336,17 +370,28 @@
     window.addEventListener("online", () => { if (isSample) load(); });
 
     // ---------- Telegram ----------
-    // app is missing if Telegram's script could not load. The weather still works.
-    const app = window.Telegram?.WebApp;
-    app?.ready();
+    timeButtons.forEach((button) => button.addEventListener("click", () => {
+      messageTime = button.dataset.time;
+      show();
+    }));
+
+    // Sends a text to the bot and closes the page. A double tap must not send twice.
+    let sending = false;
+    function sendOnce(text) {
+      if (!app || sending) return;
+      sending = true;
+      $("send").disabled = true;
+      setTimeout(() => { sending = false; $("send").disabled = false; }, 2000);
+      app.sendData(text);
+    }
+
     $("send").disabled = !app;
-    $("send").addEventListener("click", () => {
-      if ($("send").disabled) return;
-      $("send").disabled = true;  // a double tap must not send twice
-      setTimeout(() => { $("send").disabled = false; }, 2000);
-      // This sends the text to the bot and closes the page.
-      app.sendData("Hello from Tiny Town!");
-    });
+    $("send").addEventListener("click", () => sendOnce("Hello from Tiny Town!"));
+
+    app?.ready();
+    app?.MainButton?.onClick(() => sendOnce(JSON.stringify({
+      number: CHOICE_NUMBER, city: CITIES[cityNumber].name, time: messageTime,
+    })));
 
     // ---------- 3D town ----------
     async function openTown() {
@@ -364,6 +409,7 @@
     }
 
     show();
+    app?.MainButton?.show();
     load();
     openTown();
   </script>

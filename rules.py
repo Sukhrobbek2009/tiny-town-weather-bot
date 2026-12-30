@@ -2,6 +2,7 @@
 
 import json
 import math
+from pathlib import Path
 from urllib.parse import urlsplit
 
 MAX_MESSAGE = 4096  # Telegram does not accept longer messages.
@@ -9,15 +10,17 @@ CHOICE_NUMBER = 1   # The number the page sends, so the bot can spot an old page
 LATE_MINUTES = 120  # After this many minutes it is too late for a morning message.
 EVENING = 21        # Clothes are chosen for the hours until 21:00.
 
-# The bot accepts only these cities and times. The page has the same ones.
-CITIES = {
-    "Tashkent": {"lat": 41.30, "lon": 69.24, "zone": "Asia/Tashkent"},
-    "Samarkand": {"lat": 39.65, "lon": 66.96, "zone": "Asia/Samarkand"},
-    "Nukus": {"lat": 42.46, "lon": 59.60, "zone": "Asia/Samarkand"},
-    "Istanbul": {"lat": 41.01, "lon": 28.98, "zone": "Europe/Istanbul"},
-    "London": {"lat": 51.51, "lon": -0.13, "zone": "Europe/London"},
-    "Tokyo": {"lat": 35.68, "lon": 139.69, "zone": "Asia/Tokyo"},
-}
+# The bot accepts only the cities in this file. The page reads the same file.
+CITIES_FILE = Path(__file__).with_name("docs") / "cities.json"
+
+
+def load_cities():
+    """Return {name: {"lat", "lon", "zone"}} for every city."""
+    rows = json.loads(CITIES_FILE.read_text(encoding="utf-8"))["cities"]
+    return {name: {"lat": lat, "lon": lon, "zone": zone} for name, country, lat, lon, zone in rows}
+
+
+CITIES = load_cities()
 TIMES = ("06:30", "07:00", "07:30", "08:00")
 
 
@@ -86,7 +89,7 @@ def next_message(now, time, done_day):
     return "today" if morning_state(now, time, done_day) in ("wait", "due") else "tomorrow"
 
 
-# ---------- Weather and clothes: the same rules as docs/index.html ----------
+# ---------- Weather and clothes: the same rules as docs/app.js ----------
 
 def round_half_up(value):
     """Round like the page does. Python's own round() turns 2.5 into 2."""

@@ -6,6 +6,7 @@ import subprocess
 import sys
 from datetime import date, datetime
 from pathlib import Path
+from zoneinfo import available_timezones
 
 import pytest
 
@@ -95,7 +96,7 @@ def test_every_allowed_choice(city, time):
 @pytest.mark.parametrize("text", [
     "{", "{}", "[]", "null", '{"a":' * 700,
     choice(number=2), choice(number="1"), choice(number=True), choice(number=1.0), choice(number=None),
-    choice(city="Paris"), choice(city="tashkent"), choice(city=["Tashkent"]), choice(city=None),
+    choice(city="Atlantis"), choice(city="tashkent"), choice(city=["Tashkent"]), choice(city=None),
     choice(time="09:00"), choice(time="7:00"), choice(time={}), choice(time=None),
 ])
 def test_wrong_choices_are_refused(text):
@@ -236,9 +237,30 @@ def test_late_evening_still_has_clothes():
 
 # ---------- The page and the bot must agree ----------
 
-def test_page_has_the_same_cities_times_and_number():
+def test_page_has_the_same_times_and_number():
     page = (PROJECT / "docs" / "index.html").read_text(encoding="utf-8")
-    found = re.findall(r'name: "(\w+)",\s+lat: ([\d.-]+), lon: ([\d.-]+),\s+zone: "([\w/]+)"', page)
-    assert {name: {"lat": float(lat), "lon": float(lon), "zone": zone} for name, lat, lon, zone in found} == rules.CITIES
+    code = (PROJECT / "docs" / "app.js").read_text(encoding="utf-8")
     assert tuple(re.findall(r'data-time="([\d:]+)"', page)) == rules.TIMES
-    assert f"const CHOICE_NUMBER = {rules.CHOICE_NUMBER};" in page
+    assert f"const CHOICE_NUMBER = {rules.CHOICE_NUMBER};" in code
+
+
+def test_every_city_can_be_used():
+    rows = json.loads(rules.CITIES_FILE.read_text(encoding="utf-8"))
+    names = [row[0] for row in rows["cities"]]
+    assert len(names) == len(set(names)) > 900
+    zones = available_timezones()
+    for name, country, lat, lon, zone in rows["cities"]:
+        assert country in rows["countries"] and zone in zones, name
+        assert -90 <= lat <= 90 and -180 <= lon <= 180, name
+
+
+def test_old_cities_keep_their_names():
+    # People who chose these cities before must still get their messages.
+    assert {"Tashkent", "Samarkand", "Nukus", "Istanbul", "London", "Tokyo"} <= set(rules.CITIES)
+
+
+def test_cities_on_the_globe_exist():
+    code = (PROJECT / "docs" / "app.js").read_text(encoding="utf-8")
+    for name in ("WORLD", "FIRST_PLACES"):
+        listed = re.findall(r'"([^"]+)"', re.search(rf"const {name} = \[(.*?)\]", code, re.S)[1])
+        assert listed and set(listed) <= set(rules.CITIES)

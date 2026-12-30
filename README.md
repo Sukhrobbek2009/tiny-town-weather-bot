@@ -1,12 +1,15 @@
 # Tiny Town Weather
 
 A Telegram bot with a Mini App. The page shows a small 3D town with the real
-weather of a city and a person dressed for it. Every morning the bot writes the
+weather of any big city in the world and a person dressed for it. Every morning the bot writes the
 forecast and what to take.
 
 ## What it can do
 
-- Weather for Tashkent, Samarkand, Nukus, Istanbul, London and Tokyo, today and tomorrow
+- Weather for more than 1,300 cities in 244 countries and territories
+- A 3D globe with the weather now, and a search by city or country
+- A 3D town that follows the hour, the sun, the wind, the rain and the snow
+- Every hour, the next 7 days, wind, rain, humidity, UV index and sunrise, in °C or °F
 - A morning message at 06:30, 07:00, 07:30 or 08:00, in the time zone of the city
 - **Today**, **Tomorrow** and **Stop** buttons in the chat
 
@@ -73,12 +76,20 @@ The tests cover `rules.py`. They need no token and no internet.
 | `rules.py` | All rules, without aiogram |
 | `weather.py` | Loads the weather |
 | `storage.py` | Saves choices in `bot.db` |
-| `docs/index.html` | The page |
+| `docs/index.html`, `docs/app.css` | The page and its design |
+| `docs/app.js` | Loads and shows the weather |
 | `docs/town.js` | The 3D town |
+| `docs/globe.js` | The 3D globe |
+| `docs/cities.json` | All cities, for the page and the bot |
+| `docs/land.json` | The land on the globe |
+| `tools/build_cities.py` | Makes the two files above |
 | `tests/test_rules.py` | Tests for the rules |
 
-The clothes rules are in both `rules.py` and `docs/index.html`. If you change one,
+The clothes rules are in both `rules.py` and `docs/app.js`. If you change one,
 change the other too.
+
+When you change a file of the page, change the number after `?v=` in `docs/index.html`
+and `VERSION` in `docs/app.js`, so phones load the new file.
 
 ## Data
 
@@ -87,5 +98,9 @@ the last day that was handled. `.env` and `bot.db` must stay private.
 
 ## Thanks
 
-Weather data by [Open-Meteo](https://open-meteo.com/). 3D by
+Weather data by [Open-Meteo](https://open-meteo.com/). Cities by
+[GeoNames](https://www.geonames.org/) (CC BY 4.0). Land by
+[Natural Earth](https://www.naturalearthdata.com/). Icons made from
+[Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (MIT license, see
+`docs/icons/LICENSE.txt`). Font: Figtree (OFL, see `docs/fonts/OFL.txt`). 3D by
 [Three.js](https://threejs.org/) (MIT license, see `docs/lib/three-LICENSE.txt`).

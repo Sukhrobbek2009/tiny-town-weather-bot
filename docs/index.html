@@ -2,416 +2,154 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e3a6e">
   <title>Tiny Town Weather</title>
+  <link rel="icon" href="icons/partly-day.webp">
+  <link rel="preload" href="fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- Change the number after ?v= when you change a file, so phones do not keep the old one. -->
+  <link rel="stylesheet" href="app.css?v=2">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <style>
-    :root { color-scheme: light; }
-    * { box-sizing: border-box; }
-    [hidden] { display: none !important; }
-    body {
-      margin: 0 auto;
-      max-width: 460px;
-      min-height: 100vh;
-      padding: 20px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-      background: #f3f9fd;
-      color: #17384d;
-      font-family: system-ui, sans-serif;
-      text-align: center;
-    }
-    h1 { margin: 0; font-size: 24px; }
-    p { margin: 0; }
-    button {
-      min-height: 44px;
-      padding: 8px 6px;
-      border: 1px solid #b5d0e1;
-      border-radius: 12px;
-      background: #ffffff;
-      color: #17384d;
-      font: inherit;
-      cursor: pointer;
-    }
-    button[aria-pressed="true"], #send {
-      border-color: #1769a5;
-      background: #1769a5;
-      color: #ffffff;
-    }
-    button:disabled { opacity: 0.5; cursor: default; }
-    button:focus-visible, input:focus-visible, a:focus-visible {
-      outline: 3px solid #e09a1a;
-      outline-offset: 2px;
-    }
-    #cities { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    #times { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
-    #days { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    #sample {
-      padding: 12px;
-      border: 2px solid #c47f0a;
-      border-radius: 12px;
-      background: #fff3d6;
-      color: #553600;
-    }
-    #sample button { margin-top: 10px; padding: 8px 20px; }
-    #town {
-      position: relative;
-      height: 320px;
-      overflow: hidden;
-      border-radius: 16px;
-      background: #9fd6f5;
-    }
-    #town canvas { display: block; touch-action: pan-y; cursor: grab; }
-    #town p { padding: 130px 24px 0; }
-    #clothes { margin-top: 12px; font-size: 18px; font-weight: 600; }
-    #temperature { font-size: 56px; font-weight: 700; line-height: 1.1; }
-    #words { font-size: 22px; }
-    #wind { margin-top: 4px; }
-    #time { display: block; margin-bottom: 8px; font-weight: 600; }
-    #hour { width: 100%; height: 44px; margin: 0; accent-color: #1769a5; }
-    #send { padding: 12px; font-size: 18px; }
-    footer { font-size: 14px; }
-    a { color: #10598f; }
-  </style>
+  <script type="module" src="app.js?v=2"></script>
 </head>
 <body>
-  <h1>Tiny Town Weather</h1>
+  <header id="hero">
+    <div id="town" role="img" aria-label="3D town"></div>
+    <div class="bar">
+      <button id="openWorld" class="pill place" type="button" aria-haspopup="dialog">
+        <span id="flag" class="flag" aria-hidden="true"></span>
+        <span class="names"><strong id="city">Loading…</strong><small id="country">&nbsp;</small></span>
+        <svg class="arrow" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+      </button>
+      <button id="units" class="pill" type="button" aria-label="Change units"><span data-unit="C">°C</span><span data-unit="F">°F</span></button>
+    </div>
 
-  <div id="cities" role="group" aria-label="City"></div>
-
-  <div id="sample" role="status" hidden>
-    <p><strong>Sample weather, not real.</strong> The real weather could not be loaded, so these numbers are invented. Check your internet.</p>
-    <button id="retry" type="button">Try again</button>
-  </div>
-
-  <div>
-    <div id="town" role="img" aria-label="3D town"><p id="townText">Building the town…</p></div>
-    <p id="clothes">&nbsp;</p>
-  </div>
-
-  <div>
-    <label id="time" for="hour">Hour</label>
-    <input id="hour" type="range" min="0" max="23" step="1" value="12" disabled>
-  </div>
-
-  <div id="days" role="group" aria-label="Day">
-    <button type="button" data-day="0" disabled>Today</button>
-    <button type="button" data-day="1" disabled>Tomorrow</button>
-  </div>
+    <div class="now" id="now">
+      <p id="moment" class="moment">&nbsp;</p>
+      <div class="big">
+        <p id="temperature" class="temperature">–</p>
+        <img id="icon" class="icon" src="icons/partly-day.webp" alt="" width="84" height="84">
+      </div>
+      <p id="words" class="words">&nbsp;</p>
+      <p id="range" class="range">&nbsp;</p>
+    </div>
+    <p id="townText" class="townText">Building the town…</p>
+  </header>
 
   <main>
-    <p id="place">Loading the weather…</p>
-    <p id="temperature">–</p>
-    <p id="words">&nbsp;</p>
-    <p id="wind">&nbsp;</p>
+    <div id="sample" class="notice" role="status" hidden>
+      <p><strong>Sample weather, not real.</strong> The real weather could not be loaded, so these numbers are invented. Check your internet.</p>
+      <button id="retry" type="button">Try again</button>
+    </div>
+
+    <section class="card" aria-labelledby="wearTitle">
+      <h2 id="wearTitle">What to wear</h2>
+      <ul id="wear" class="wear"></ul>
+      <p id="wearNote" class="note" hidden></p>
+    </section>
+
+    <section class="card" aria-labelledby="hoursTitle">
+      <div class="head">
+        <h2 id="hoursTitle">Hour by hour</h2>
+        <button id="backToNow" class="small" type="button" hidden>Back to now</button>
+      </div>
+      <input id="hour" type="range" min="0" max="23" step="1" value="12" aria-label="Hour" disabled>
+      <div id="hours" class="hours"></div>
+    </section>
+
+    <section class="card" aria-labelledby="daysTitle">
+      <h2 id="daysTitle">Next 7 days</h2>
+      <div id="days" class="days"></div>
+    </section>
+
+    <section class="tiles" aria-label="Details">
+      <div class="card tile">
+        <h2>Wind</h2>
+        <div class="row">
+          <p class="value"><span id="wind">–</span> <small id="windUnit">km/h</small></p>
+          <svg class="compass" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="29"/>
+            <text x="32" y="13.5">N</text>
+            <g id="needle"><path d="M32 17 38 33H26Z"/><path class="tail" d="M32 48V33"/></g>
+          </svg>
+        </div>
+        <p id="windText" class="note">&nbsp;</p>
+      </div>
+      <div class="card tile">
+        <h2>Rain or snow</h2>
+        <div class="row"><p class="value"><span id="chance">–</span><small>%</small></p><img src="icons/umbrella.webp" alt="" width="44" height="44"></div>
+        <p id="amount" class="note">&nbsp;</p>
+      </div>
+      <div class="card tile">
+        <h2>Humidity</h2>
+        <div class="row"><p class="value"><span id="humidity">–</span><small>%</small></p><img src="icons/droplet.webp" alt="" width="44" height="44"></div>
+        <div class="meter"><i id="humidityBar"></i></div>
+      </div>
+      <div class="card tile">
+        <h2>UV index</h2>
+        <div class="row"><p class="value"><span id="uv">–</span> <small id="uvWord"></small></p><img src="icons/sunglasses.webp" alt="" width="44" height="44"></div>
+        <div class="meter uv"><i id="uvBar"></i></div>
+      </div>
+      <div class="card tile wide">
+        <h2>Sunrise and sunset</h2>
+        <svg id="arc" viewBox="0 0 300 92" aria-hidden="true">
+          <path class="track" d="M20 80 A130 66 0 0 1 280 80" pathLength="100"/>
+          <path class="done" id="arcDone" d="M20 80 A130 66 0 0 1 280 80" pathLength="100"/>
+          <path class="ground" d="M4 80H296"/>
+          <circle id="arcSun" r="8"/>
+        </svg>
+        <div class="row ends"><p><small>Sunrise</small><strong id="sunrise">–</strong></p><p><small>Daylight</small><strong id="daylight">–</strong></p><p><small>Sunset</small><strong id="sunset">–</strong></p></div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="mineTitle">
+      <h2 id="mineTitle">My places</h2>
+      <div id="mine" class="mine"></div>
+    </section>
+
+    <section class="card message" aria-labelledby="timesTitle">
+      <img src="icons/bell.webp" alt="" width="52" height="52">
+      <div>
+        <h2 id="timesTitle">Morning message</h2>
+        <p id="messageText" class="note">&nbsp;</p>
+      </div>
+      <div id="times" class="times" role="group" aria-labelledby="timesTitle">
+        <button type="button" data-time="06:30">06:30</button>
+        <button type="button" data-time="07:00">07:00</button>
+        <button type="button" data-time="07:30">07:30</button>
+        <button type="button" data-time="08:00">08:00</button>
+      </div>
+    </section>
+
+    <footer>
+      Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.
+      Cities by <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a>.
+      Icons from <a href="https://github.com/microsoft/fluentui-emoji" target="_blank" rel="noopener">Fluent Emoji</a>.
+    </footer>
   </main>
 
-  <div>
-    <p id="timesTitle">When should I write to you?</p>
-    <div id="times" role="group" aria-labelledby="timesTitle">
-      <button type="button" data-time="06:30">06:30</button>
-      <button type="button" data-time="07:00">07:00</button>
-      <button type="button" data-time="07:30">07:30</button>
-      <button type="button" data-time="08:00">08:00</button>
+  <dialog id="world" aria-labelledby="worldTitle">
+    <div class="worldHead">
+      <h2 id="worldTitle">Choose a city</h2>
+      <button id="closeWorld" class="round" type="button" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 3.5 9 9m0-9-9 9"/></svg></button>
     </div>
-  </div>
-
-  <button id="send" type="button">Say hello</button>
-
-  <footer>Thank you, <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, for the free weather data!</footer>
-
-  <script>
-    // ---------- Settings ----------
-    // sampleTemp is only used for the invented sample weather.
-    const CITIES = [
-      { name: "Tashkent",  lat: 41.30, lon: 69.24,  zone: "Asia/Tashkent",   sampleTemp: 14 },
-      { name: "Samarkand", lat: 39.65, lon: 66.96,  zone: "Asia/Samarkand",  sampleTemp: 13 },
-      { name: "Nukus",     lat: 42.46, lon: 59.60,  zone: "Asia/Samarkand",  sampleTemp: -2 },
-      { name: "Istanbul",  lat: 41.01, lon: 28.98,  zone: "Europe/Istanbul", sampleTemp: 12 },
-      { name: "London",    lat: 51.51, lon: -0.13,  zone: "Europe/London",   sampleTemp: 9 },
-      { name: "Tokyo",     lat: 35.68, lon: 139.69, zone: "Asia/Tokyo",      sampleTemp: 16 },
-    ];
-    const HOURLY = ["temperature_2m", "precipitation", "weather_code", "wind_speed_10m", "cloud_cover", "is_day"];
-
-    const CHOICE_NUMBER = 1;  // bot.py checks this number to spot an old page
-
-    // ---------- Weather rules ----------
-    // The bot has the same rules in rules.py. If you change one, change both.
-    function weatherWords(code) {
-      if (code === 0) return "clear";
-      if (code === 1 || code === 2) return "some clouds";
-      if (code === 3) return "cloudy";
-      if (code === 45 || code === 48) return "fog";
-      if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "rain";
-      if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
-      if (code >= 95 && code <= 99) return "storm";
-      return "weather unknown";
-    }
-
-    // How cold it feels, in °C. This is the official wind chill formula.
-    // Strong wind feels colder; in warm weather the wind changes nothing.
-    function feelsLike(temperature, wind) {
-      if (!(wind >= 5)) return temperature;
-      const w = Math.pow(wind, 0.16);
-      return Math.min(temperature, 13.12 + 0.6215 * temperature - 11.37 * w + 0.3965 * temperature * w);
-    }
-
-    // Decides the clothes. weather has: temperature (°C), wind (km/h), words, isDay.
-    function dress(weather) {
-      const clothes = [];
-      if (!Number.isFinite(weather.temperature)) return clothes;
-      const feels = feelsLike(weather.temperature, weather.wind);
-      const wet = weather.words === "rain" || weather.words === "storm";
-      const snowy = weather.words === "snow";
-      const sunny = weather.isDay && (weather.words === "clear" || weather.words === "some clouds");
-
-      if (feels < 10) clothes.push("coat");
-      else if (feels < 18) clothes.push("jacket");
-      if (feels < 10) clothes.push("scarf");
-      if (feels < 3 || snowy) clothes.push("warm hat");
-      else if (feels >= 20 && sunny) clothes.push("cap");
-      if (feels < 0 || wet || snowy) clothes.push("boots");
-      // From 45 km/h the wind would break an umbrella.
-      if (wet && !(weather.wind >= 45)) clothes.push("umbrella");
-      return clothes;
-    }
-
-    // The sentence under the 3D town.
-    function clothesText(weather, clothes) {
-      if (!Number.isFinite(weather.temperature)) return "No clothes advice: the temperature is missing.";
-      const wet = weather.words === "rain" || weather.words === "storm";
-      const text = clothes.length ? "Wear: " + clothes.join(", ") + "." : "Wear: just a T-shirt and trousers.";
-      return text + (wet && weather.wind >= 45 ? " Too windy for an umbrella!" : "");
-    }
-
-    // The date and hour it is now in a time zone, such as "2026-12-27T14:00".
-    function nowIn(zone) {
-      const parts = {};
-      const format = new Intl.DateTimeFormat("en-US", {
-        timeZone: zone, hourCycle: "h23",
-        year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit",
-      });
-      for (const part of format.formatToParts(new Date())) parts[part.type] = part.value;
-      return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:00`;
-    }
-
-    // Invented weather, used only when the real weather cannot be loaded.
-    function sampleWeather(city, cityNumber) {
-      const codes = [0, 2, 3, 45, 61, 71, 95, 3];
-      const today = nowIn(city.zone).slice(0, 10);
-      const next = new Date(today + "T00:00:00Z");
-      next.setUTCDate(next.getUTCDate() + 1);
-      const dates = [today, next.toISOString().slice(0, 10)];
-      const hourly = { time: [] };
-      for (const name of HOURLY) hourly[name] = [];
-      for (let i = 0; i < 48; i++) {
-        const hour = i % 24;
-        let code = codes[(Math.floor(i / 6) + cityNumber) % codes.length];
-        const temperature = city.sampleTemp + 4 * Math.cos((hour - 15) * Math.PI / 12);
-        if (code === 71 && temperature > 2) code = 61;  // too warm for snow
-        if ((code === 61 || code === 95) && temperature <= 0) code = 71;  // too cold for rain
-        hourly.time.push(`${dates[Math.floor(i / 24)]}T${String(hour).padStart(2, "0")}:00`);
-        hourly.temperature_2m.push(temperature);
-        hourly.precipitation.push(code >= 51 ? 1 : 0);
-        hourly.weather_code.push(code);
-        hourly.wind_speed_10m.push(8 + (i + cityNumber * 3) % 10);
-        hourly.cloud_cover.push(code === 0 ? 5 : code === 2 ? 40 : 95);
-        hourly.is_day.push(hour >= 7 && hour < 18 ? 1 : 0);
-      }
-      return hourly;
-    }
-
-    // ---------- Loading ----------
-    async function loadRealWeather() {
-      const query = new URLSearchParams({
-        latitude: CITIES.map((city) => city.lat).join(","),
-        longitude: CITIES.map((city) => city.lon).join(","),
-        timezone: "auto",
-        forecast_days: "2",
-        hourly: HOURLY.join(","),
-      });
-      const stopper = new AbortController();
-      const timer = setTimeout(() => stopper.abort(), 10000);
-      try {
-        const response = await fetch("https://api.open-meteo.com/v1/forecast?" + query, { signal: stopper.signal });
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        const answer = await response.json();
-        const complete = Array.isArray(answer) && answer.length === CITIES.length &&
-          answer.every((place) => ["time", ...HOURLY].every((name) => place.hourly?.[name]?.length === 48));
-        if (!complete) throw new Error("The weather answer is incomplete");
-        return answer.map((place) => place.hourly);
-      } finally {
-        clearTimeout(timer);
-      }
-    }
-
-    // ---------- Page ----------
-    const $ = (id) => document.getElementById(id);
-    const dayButtons = [...document.querySelectorAll("[data-day]")];
-    const timeButtons = [...document.querySelectorAll("[data-time]")];
-    const app = window.Telegram?.WebApp;  // missing if Telegram's script could not load
-    let messageTime = "07:00";
-    let forecasts = null;   // one forecast for each city
-    let isSample = false;
-    let loading = false;
-    let loadedAt = 0;       // when we last tried to load the weather
-    let cityNumber = 0;
-    let day = 0;            // 0 = today, 1 = tomorrow
-    let hour = 12;
-    let town = null;        // the 3D town, when it is ready
-
-    const cityButtons = CITIES.map((city, number) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = city.name;
-      button.addEventListener("click", () => {
-        cityNumber = number;
-        goToNow();
-        show();
-        refreshIfOld();
-      });
-      $("cities").append(button);
-      return button;
-    });
-
-    function goToNow() {
-      const now = nowIn(CITIES[cityNumber].zone);
-      const index = forecasts ? forecasts[cityNumber].time.indexOf(now) : -1;
-      day = index >= 24 ? 1 : 0;
-      hour = Number(now.slice(11, 13));
-    }
-
-    function show() {
-      const city = CITIES[cityNumber];
-      cityButtons.forEach((button, number) => button.setAttribute("aria-pressed", number === cityNumber));
-      dayButtons.forEach((button) => button.setAttribute("aria-pressed", Number(button.dataset.day) === day));
-      timeButtons.forEach((button) => button.setAttribute("aria-pressed", button.dataset.time === messageTime));
-      app?.MainButton?.setText(`Write to me at ${messageTime} about ${city.name}`);
-      if (!forecasts) return;
-
-      const hourly = forecasts[cityNumber];
-      const index = day * 24 + hour;
-      const temperature = hourly.temperature_2m[index];
-      const wind = hourly.wind_speed_10m[index];
-      const isDay = hourly.is_day[index];
-      const weather = {
-        temperature,
-        wind: Number.isFinite(wind) ? Math.round(wind) : 0,
-        words: weatherWords(hourly.weather_code[index]),
-        precipitation: hourly.precipitation[index],
-        isDay: Number.isFinite(isDay) ? isDay === 1 : hour >= 7 && hour < 19,
-      };
-      const clothes = dress(weather);
-      // "|| 0" turns a rounded -0 into a plain 0.
-      const rounded = (value) => Number.isFinite(value) ? String(Math.round(value) || 0) : "–";
-
-      $("place").textContent = city.name + (isSample ? " (sample weather)" : "");
-      $("temperature").textContent = rounded(temperature) + "°C";
-      $("words").textContent = weather.words;
-      $("wind").textContent = `Wind ${rounded(wind)} km/h, feels like ${rounded(feelsLike(temperature, weather.wind))}°C`;
-      $("clothes").textContent = clothesText(weather, clothes);
-      if (town) {
-        town.update(weather, clothes);
-        $("town").setAttribute("aria-label", `3D town in ${city.name}, ${weather.isDay ? "day" : "night"}, ${weather.words}`);
-      }
-
-      const clock = String(hour).padStart(2, "0") + ":00";
-      const isNow = hourly.time[index] === nowIn(city.zone);
-      const timeText = `${day === 0 ? "Today" : "Tomorrow"}, ${clock}${isNow ? " (now)" : ""}`;
-      $("time").textContent = timeText;
-      $("hour").value = hour;
-      $("hour").setAttribute("aria-valuetext", timeText);
-      $("sample").hidden = !isSample;
-    }
-
-    async function load() {
-      if (loading) return;  // a double tap must not load twice
-      loading = true;
-      $("retry").disabled = true;
-      $("retry").textContent = "Loading…";
-      loadedAt = Date.now();
-      const oldStart = forecasts?.[cityNumber].time[0];
-      try {
-        forecasts = await loadRealWeather();
-        isSample = false;
-      } catch (error) {
-        console.warn("Real weather not loaded:", error);
-        // Keep real weather if it is still about today. If not, show the sample.
-        const stillGood = forecasts && !isSample && CITIES.every((city, number) =>
-          forecasts[number].time[0].slice(0, 10) === nowIn(city.zone).slice(0, 10));
-        if (!stillGood) {
-          forecasts = CITIES.map(sampleWeather);
-          isSample = true;
-        }
-      }
-      loading = false;
-      $("retry").disabled = false;
-      $("retry").textContent = "Try again";
-      $("hour").disabled = false;
-      dayButtons.forEach((button) => { button.disabled = false; });
-      if (forecasts[cityNumber].time[0] !== oldStart) goToNow();  // first time, or a new day
-      show();
-    }
-
-    // The page can stay open for hours, even past midnight.
-    function refreshIfOld() {
-      if (!document.hidden && Date.now() - loadedAt > 30 * 60 * 1000) load();
-    }
-    document.addEventListener("visibilitychange", refreshIfOld);
-    setInterval(refreshIfOld, 60 * 1000);
-
-    $("hour").addEventListener("input", () => { hour = Number($("hour").value); show(); });
-    dayButtons.forEach((button) => button.addEventListener("click", () => {
-      day = Number(button.dataset.day);
-      show();
-    }));
-    $("retry").addEventListener("click", load);
-    window.addEventListener("online", () => { if (isSample) load(); });
-
-    // ---------- Telegram ----------
-    timeButtons.forEach((button) => button.addEventListener("click", () => {
-      messageTime = button.dataset.time;
-      show();
-    }));
-
-    // Sends a text to the bot and closes the page. A double tap must not send twice.
-    let sending = false;
-    function sendOnce(text) {
-      if (!app || sending) return;
-      sending = true;
-      $("send").disabled = true;
-      setTimeout(() => { sending = false; $("send").disabled = false; }, 2000);
-      app.sendData(text);
-    }
-
-    $("send").disabled = !app;
-    $("send").addEventListener("click", () => sendOnce("Hello from Tiny Town!"));
-
-    app?.ready();
-    app?.MainButton?.onClick(() => sendOnce(JSON.stringify({
-      number: CHOICE_NUMBER, city: CITIES[cityNumber].name, time: messageTime,
-    })));
-
-    // ---------- 3D town ----------
-    async function openTown() {
-      try {
-        const { createTown } = await import("./town.js");
-        town = createTown($("town"));
-        $("townText").hidden = true;
-        show();
-      } catch (error) {
-        console.warn("3D town not opened:", error);
-        town = null;
-        $("townText").hidden = false;
-        $("townText").textContent = "The 3D town can't open on this device. The weather and clothes still work.";
-      }
-    }
-
-    show();
-    app?.MainButton?.show();
-    load();
-    openTown();
-  </script>
+    <label class="search">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg>
+      <input id="search" type="search" placeholder="Search a city or country" aria-label="Search a city or country" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    </label>
+    <div class="scroll" id="worldScroll">
+      <div id="globeBox">
+        <div id="globe"><p id="globeText">Loading the globe…</p></div>
+        <div id="peek" hidden>
+          <span id="peekFlag" class="flag" aria-hidden="true"></span>
+          <p class="names"><strong id="peekCity"></strong><small id="peekCountry"></small></p>
+          <button id="peekOpen" class="primary" type="button">Show weather</button>
+        </div>
+      </div>
+      <h3 id="listTitle">Around the world now</h3>
+      <ul id="list" class="list"></ul>
+      <p id="nothing" class="note" hidden>No city found. Try the English name, or the name of the country.</p>
+    </div>
+  </dialog>
 </body>
 </html>
